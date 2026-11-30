@@ -1,0 +1,36 @@
+---
+const enabled = import.meta.env.PUBLIC_CAPTURE_ENABLED === 'true';
+const endpoint = import.meta.env.PUBLIC_LEAD_ENDPOINT || '/api/leads';
+const privacy = 'https://zebra.iamet.mx/aviso-de-privacidad/';
+import head from '../original/head.html?raw';
+import header from '../original/header.html?raw';
+import content from '../original/main.html?raw';
+import footer from '../original/footer.html?raw';
+---
+<!doctype html><html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex"/><title>Soluciones RFID Zebra | IAMET</title><Fragment set:html={head}/></head><body class="home page page-id-17 brx-body bricks-is-frontend"><Fragment set:html={header}/><main id="brx-content"><Fragment set:html={content}/><section class="quote" id="cotizar" tabindex="-1" aria-labelledby="quote-title"><h2 id="quote-title">Cuéntenos sobre su proyecto</h2><form id="lead-form" data-enabled={String(enabled)} data-endpoint={endpoint}>
+        <div class="two"><label>Nombre <span aria-hidden="true">*</span><input name="contactName" autocomplete="name" required minlength="2" maxlength="128"/></label><label>Empresa <span aria-hidden="true">*</span><input name="company" autocomplete="organization" required minlength="2" maxlength="256"/></label></div>
+        <div class="two"><label>Correo electrónico <span aria-hidden="true">*</span><input type="email" name="email" autocomplete="email" required maxlength="320"/></label>
+        <label>Teléfono <small>opcional</small><input type="tel" name="phone" autocomplete="tel" maxlength="32"/></label></div>
+        <label>¿Qué necesita identificar y dónde requiere la lectura? <span aria-hidden="true">*</span><textarea name="problemDescription" required minlength="10" maxlength="3000" rows="3" placeholder="Por ejemplo, tarimas que salen por dos andenes en Tijuana."></textarea></label>
+        <div class="trap" aria-hidden="true"><label>Sitio web<input name="website" tabindex="-1" autocomplete="off"/></label></div>
+        <p class="privacy">Usaremos sus datos para atender esta solicitud. Consulte el <a href={privacy}>aviso de privacidad</a>.</p>
+        <button class="button" type="submit" disabled={!enabled}>{enabled ? 'Solicitar cotización ↗' : 'Envío pendiente de conexión'}</button>
+        <p id="form-status" role="status" aria-live="polite"></p><noscript><p>Active JavaScript para enviar el formulario.</p></noscript>
+      </form></section></main><Fragment set:html={footer}/>
+<script>import '../scripts/form.js';</script>
+<script is:inline src="/landing.js"></script></body></html>
+<style is:global>
+details[open]>.accordion-content-wrapper{display:block!important}
+.splide{visibility:visible!important}.splide__list{overflow-x:auto;scroll-snap-type:x mandatory}.splide__slide{width:100%;scroll-snap-align:start}
+.rfid-quote-link{align-self:center;padding:10px 24px;background:#ffd05a;color:#181818}
+.quote {box-sizing:border-box;width:min(560px,calc(100% - 32px));margin:32px auto;padding:20px;border:1px solid #ddd;border-radius:8px}
+.quote h2 {margin:0 0 16px;font-size:clamp(22px,3vw,30px);line-height:1.2}
+.quote form {display:grid;gap:12px}
+.quote .two {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.quote label {display:block;min-width:0}
+.quote input,.quote textarea {box-sizing:border-box;display:block;width:100%;font:inherit;padding:8px;border:1px solid #777}
+.quote .trap,.quote #form-status:empty {display:none}
+.quote .privacy {margin:0}
+.quote button {justify-self:start;padding:10px 16px;background:#ffd05a;color:#222}
+@media(max-width:540px){.quote .two{grid-template-columns:1fr}.quote{padding:16px}}
+</style>
