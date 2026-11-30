@@ -1,0 +1,47 @@
+[
+  {
+    "name": "Lectores RFID (de mano y fijos)",
+    "image": "lectores.webp",
+    "description": "Registre conteos durante un recorrido o detecte el paso de tarimas por un punto fijo."
+  },
+  {
+    "name": "Antenas RFID",
+    "image": "antena-RFID.webp",
+    "description": "Delimite la zona de lectura según el ancho del acceso y el movimiento de los materiales."
+  },
+  {
+    "name": "Impresoras RFID",
+    "image": "Impresoras-RFID.webp",
+    "description": "Imprima el identificador visible y codifique la etiqueta para vincularla al artículo o lote."
+  },
+  {
+    "name": "Etiquetas RFID y suministros",
+    "image": "etiquetas.webp",
+    "description": "Evalúe el adhesivo y el material sobre la superficie real antes de elegir un formato."
+  },
+  {
+    "name": "Tabletas y computadoras móviles Zebra",
+    "image": "scanner.webp",
+    "description": "Consulte órdenes y registre movimientos desde el piso de planta."
+  },
+  {
+    "name": "Escáneres de códigos de barras",
+    "image": "scanner-1.webp",
+    "description": "Capture identificadores en procesos que ya utilizan códigos de barras."
+  },
+  {
+    "name": "Kioscos interactivos",
+    "image": "kioskos.webp",
+    "description": "Habilite consultas de inventario desde un punto compartido."
+  },
+  {
+    "name": "Tecnologías de localización",
+    "image": "localizacion.webp",
+    "description": "Defina en qué zonas necesita registrar la presencia o el movimiento de un activo."
+  },
+  {
+    "name": "Suministros para impresión",
+    "image": "suministros-impresion.webp",
+    "description": "Seleccione cinta, etiquetas y tarjetas según el modelo de impresora y el uso previsto."
+  }
+]

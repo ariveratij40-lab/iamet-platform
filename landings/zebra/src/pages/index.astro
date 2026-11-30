@@ -1,36 +1,49 @@
 ---
-const enabled = import.meta.env.PUBLIC_CAPTURE_ENABLED === 'true';
-const endpoint = import.meta.env.PUBLIC_LEAD_ENDPOINT || '/api/leads';
-const privacy = 'https://zebra.iamet.mx/aviso-de-privacidad/';
-import head from '../original/head.html?raw';
-import header from '../original/header.html?raw';
-import content from '../original/main.html?raw';
-import footer from '../original/footer.html?raw';
+import '../styles/main.css';
+import products from '../data/products.json';
+import QuoteForm from '../components/QuoteForm.astro';
+import QuoteLink from '../components/QuoteLink.astro';
+const indexable = import.meta.env.PUBLIC_INDEXABLE === 'true' && import.meta.env.PUBLIC_CAPTURE_ENABLED === 'true';
+const steps = ['Describa el material y el movimiento que desea registrar.', 'Revisamos el punto de lectura, la superficie de la etiqueta y el entorno.', 'Definimos los equipos y las pruebas que requiere su operación.', 'Reciba una propuesta con el alcance, la entrega y el soporte acordados.'];
+const questions = [
+  ['¿Qué productos se pueden cotizar?', 'Lectores, antenas, impresoras RFID y suministros Zebra. Incluya el modelo si ya lo conoce.'],
+  ['¿Hay existencias y cuánto tarda la entrega?', 'Indique modelo, cantidad y ciudad para confirmar disponibilidad y plazo en la propuesta.'],
+  ['¿Cómo consulto las condiciones de crédito?', 'Mencione las condiciones de pago que requiere su área de compras.'],
+  ['¿Puedo solicitar una visita o demostración?', 'Describa el proceso que necesita probar y la ubicación del sitio.'],
+  ['¿Cómo elijo la etiqueta adecuada?', 'La superficie, la temperatura y la distancia de lectura orientan la selección. Conviene probarla sobre el material real.'],
+  ['¿Puedo comenzar en un solo almacén?', 'Sí. Defina el punto de lectura y cómo comprobará el resultado antes de ampliar el alcance.'],
+  ['¿Qué datos se necesitan para revisar una falla?', 'Indique el modelo, el síntoma y el proceso afectado para evaluar las opciones de soporte.'],
+  ['¿Dónde atienden?', 'Tijuana, Mexicali, Tecate y Ensenada, Baja California.']
+];
+const videos = [
+  ['Soluciones RFID Zebra', 'video-modal-RFID-1024x347.webp', 'Soluciones-de-RFID-Lectores-impresoras-antenas-Zebra.webm'],
+  ['Zebra en manufactura', 'video-manufacturing-1024x347.webp', 'Zebra-Manufacturing.webm']
+];
+const privacy = import.meta.env.PUBLIC_PRIVACY_URL || 'https://privacidad.iamet.mx/';
 ---
-<!doctype html><html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex"/><title>Soluciones RFID Zebra | IAMET</title><Fragment set:html={head}/></head><body class="home page page-id-17 brx-body bricks-is-frontend"><Fragment set:html={header}/><main id="brx-content"><Fragment set:html={content}/><section class="quote" id="cotizar" tabindex="-1" aria-labelledby="quote-title"><h2 id="quote-title">Cuéntenos sobre su proyecto</h2><form id="lead-form" data-enabled={String(enabled)} data-endpoint={endpoint}>
-        <div class="two"><label>Nombre <span aria-hidden="true">*</span><input name="contactName" autocomplete="name" required minlength="2" maxlength="128"/></label><label>Empresa <span aria-hidden="true">*</span><input name="company" autocomplete="organization" required minlength="2" maxlength="256"/></label></div>
-        <div class="two"><label>Correo electrónico <span aria-hidden="true">*</span><input type="email" name="email" autocomplete="email" required maxlength="320"/></label>
-        <label>Teléfono <small>opcional</small><input type="tel" name="phone" autocomplete="tel" maxlength="32"/></label></div>
-        <label>¿Qué necesita identificar y dónde requiere la lectura? <span aria-hidden="true">*</span><textarea name="problemDescription" required minlength="10" maxlength="3000" rows="3" placeholder="Por ejemplo, tarimas que salen por dos andenes en Tijuana."></textarea></label>
-        <div class="trap" aria-hidden="true"><label>Sitio web<input name="website" tabindex="-1" autocomplete="off"/></label></div>
-        <p class="privacy">Usaremos sus datos para atender esta solicitud. Consulte el <a href={privacy}>aviso de privacidad</a>.</p>
-        <button class="button" type="submit" disabled={!enabled}>{enabled ? 'Solicitar cotización ↗' : 'Envío pendiente de conexión'}</button>
-        <p id="form-status" role="status" aria-live="polite"></p><noscript><p>Active JavaScript para enviar el formulario.</p></noscript>
-      </form></section></main><Fragment set:html={footer}/>
-<script>import '../scripts/form.js';</script>
-<script is:inline src="/landing.js"></script></body></html>
-<style is:global>
-details[open]>.accordion-content-wrapper{display:block!important}
-.splide{visibility:visible!important}.splide__list{overflow-x:auto;scroll-snap-type:x mandatory}.splide__slide{width:100%;scroll-snap-align:start}
-.rfid-quote-link{align-self:center;padding:10px 24px;background:#ffd05a;color:#181818}
-.quote {box-sizing:border-box;width:min(560px,calc(100% - 32px));margin:32px auto;padding:20px;border:1px solid #ddd;border-radius:8px}
-.quote h2 {margin:0 0 16px;font-size:clamp(22px,3vw,30px);line-height:1.2}
-.quote form {display:grid;gap:12px}
-.quote .two {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.quote label {display:block;min-width:0}
-.quote input,.quote textarea {box-sizing:border-box;display:block;width:100%;font:inherit;padding:8px;border:1px solid #777}
-.quote .trap,.quote #form-status:empty {display:none}
-.quote .privacy {margin:0}
-.quote button {justify-self:start;padding:10px 16px;background:#ffd05a;color:#222}
-@media(max-width:540px){.quote .two{grid-template-columns:1fr}.quote{padding:16px}}
-</style>
+<!doctype html>
+<html lang="es-MX"><head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content={indexable ? 'index,follow' : 'noindex,nofollow'}/>
+  <title>Soluciones RFID Zebra para plantas y almacenes | IAMET</title>
+  <meta name="description" content="Cotice lectores, antenas, impresoras y etiquetas RFID Zebra para identificar inventario y activos en Baja California."/>
+  {indexable && <link rel="canonical" href={Astro.site}/>}
+</head><body>
+<header><a href="#inicio"><img class="brand" src="/brand/iamet-principal.svg" alt="IAMET · Integración tecnológica" width="169" height="46"/></a>
+<nav aria-label="Secciones"><a href="#como-trabajamos">Proceso</a><a href="#productos">Productos</a><a href="#soporte-mantenimiento">Soporte</a><a href="#faqs">Preguntas</a></nav><QuoteLink>Cotizar</QuoteLink></header>
+<main>
+<section id="inicio" class="hero">
+  <video muted playsinline loop preload="none" poster="/images/rfid-portada.webp" data-video-src="/media/hero.webm" aria-hidden="true"></video>
+  <div class="hero-copy"><h1>Soluciones RFID Zebra para plantas y almacenes</h1><p>¿Necesita saber qué material entró al almacén o qué tarimas salieron por el andén? Identifique dónde registrar cada movimiento y qué equipo conviene probar.</p><p>Tijuana · Mexicali · Tecate · Ensenada</p><QuoteLink/></div>
+</section>
+<section id="como-trabajamos" class="wrap"><h2>¿Cómo trabajamos?</h2><ol class="steps">{steps.map(step=><li>{step}</li>)}</ol><QuoteLink/></section>
+<section id="experiencia" class="band"><div class="wrap split"><div><h2>Asesoría para su operación</h2><p>Para un conteo por pasillo se evalúa un lector portátil. Para detectar el paso de tarimas por un andén se revisan lectores fijos, antenas y posibles lecturas del carril vecino.</p><QuoteLink/></div><img loading="lazy" src="/media/logo-zebra-1024x355.webp" alt="Zebra Technologies" width="1024" height="355"/></div></section>
+<section id="testimonios" class="wrap"><h2>Referencias de proyectos</h2><p>Puede solicitar referencias de aplicaciones similares y la documentación que requiere su área de compras al evaluar la propuesta.</p><QuoteLink/></section>
+<section id="soluciones" class="band"><div class="wrap"><h2>RFID en almacén y manufactura</h2><div class="videos">{videos.map(([title,poster,file])=><figure><video controls playsinline preload="none" poster={'/media/'+poster} aria-label={title} src={'/media/'+file}></video><figcaption>{title}</figcaption></figure>)}</div><QuoteLink/></div></section>
+<section id="productos" class="wrap"><h2>Equipos y suministros Zebra</h2><div class="cards">{products.map(p=><article><img loading="lazy" decoding="async" width="540" height="360" src={'/media/'+p.image} alt=""/><h3>{p.name}</h3><p>{p.description}</p><QuoteLink>Cotizar</QuoteLink></article>)}</div></section>
+<section id="soporte-mantenimiento" class="band"><div class="wrap split"><div><h2>Soporte y mantenimiento</h2><p>Si las lecturas son intermitentes o la impresora deja etiquetas sin codificar, indique el modelo y el punto del proceso donde ocurre. Podemos revisar el alcance del diagnóstico y las opciones de cobertura Zebra OneCare para ese equipo.</p><QuoteLink/></div><img src="/media/productos-zebra-1.webp" alt="Equipos Zebra" loading="lazy" width="800" height="400"/></div></section>
+<section id="faqs" class="wrap"><h2>Preguntas frecuentes</h2>{questions.map(([q,a])=><details><summary>{q}</summary><p>{a}</p></details>)}<QuoteLink/></section>
+<QuoteForm/>
+</main><footer><img class="brand" src="/brand/iamet-principal.svg" width="169" height="46" alt="IAMET · Integración tecnológica"/><a href={privacy}>Aviso de privacidad</a></footer>
+<script>import '../scripts/hero.js';</script>
+</body></html>

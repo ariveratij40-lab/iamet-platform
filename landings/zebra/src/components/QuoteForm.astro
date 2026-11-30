@@ -1,0 +1,16 @@
+---
+const enabled = import.meta.env.PUBLIC_CAPTURE_ENABLED === 'true';
+const endpoint = import.meta.env.PUBLIC_LEAD_ENDPOINT || '/api/leads';
+const privacy = import.meta.env.PUBLIC_PRIVACY_URL || 'https://privacidad.iamet.mx/';
+---
+<section class="quote" id="cotizar" tabindex="-1" aria-labelledby="quote-title"><h2 id="quote-title">Cuéntenos sobre su proyecto</h2><form id="lead-form" data-enabled={String(enabled)} data-endpoint={endpoint}>
+        <div class="two"><label>Nombre <span aria-hidden="true">*</span><input name="contactName" autocomplete="name" required minlength="2" maxlength="128"/></label><label>Empresa <span aria-hidden="true">*</span><input name="company" autocomplete="organization" required minlength="2" maxlength="256"/></label></div>
+        <div class="two"><label>Correo electrónico <span aria-hidden="true">*</span><input type="email" name="email" autocomplete="email" required maxlength="320"/></label>
+        <label>Teléfono <small>opcional</small><input type="tel" name="phone" autocomplete="tel" maxlength="32"/></label></div>
+        <label>¿Qué necesita identificar y dónde requiere la lectura? <span aria-hidden="true">*</span><textarea name="problemDescription" required minlength="10" maxlength="3000" rows="3" placeholder="Por ejemplo, tarimas que salen por dos andenes en Tijuana."></textarea></label>
+        <div class="trap" aria-hidden="true"><label>Sitio web<input name="website" tabindex="-1" autocomplete="off"/></label></div>
+        <p class="privacy">Usaremos sus datos para atender esta solicitud. Consulte el <a href={privacy}>aviso de privacidad</a>.</p>
+        <button class="button" type="submit" disabled={!enabled}>{enabled ? 'Solicitar cotización ↗' : 'Envío pendiente de conexión'}</button>
+        <p id="form-status" role="status" aria-live="polite"></p><noscript><p>Active JavaScript para enviar el formulario.</p></noscript>
+      </form></section>
+<script>import "../scripts/form.js";</script>

@@ -12,7 +12,3 @@ if (portada && !matchMedia('(prefers-reduced-motion: reduce)').matches && !navig
   else window.addEventListener('load', iniciarVideo, {once:true});
 }
 
-document.querySelectorAll('button[data-selector]').forEach(button=>button.addEventListener('click',()=>{
- const menu=document.querySelector(button.dataset.selector);
- if(menu){menu.classList.toggle('show-mobile-menu');menu.classList.toggle('open');button.setAttribute('aria-expanded',String(menu.classList.contains('open')));}
-}));
