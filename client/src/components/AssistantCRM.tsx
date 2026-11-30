@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { businessServices } from "@shared/iamet-profile";
 const topicLabel = (topic: string) =>
@@ -7,11 +7,32 @@ export default function AssistantCRM() {
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  function showPanel() {
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "start" });
+  }
+  useEffect(() => {
+    if (selected) showPanel();
+  }, [selected]);
   const dashboard = trpc.visitorAssistant.dashboard.useQuery({ days, page });
   const detail = trpc.visitorAssistant.transcript.useQuery(
     { id: selected! },
-    { enabled: !!selected }
+    { enabled: !!selected, refetchInterval: selected ? 4000 : false }
   );
+  const utils = trpc.useUtils();
+  const [draft, setDraft] = useState("");
+  const control = trpc.visitorAssistant.control.useMutation({
+    onSettled: (_, __, vars) =>
+      utils.visitorAssistant.transcript.invalidate({ id: vars.id }),
+  });
+  const reply = trpc.visitorAssistant.respond.useMutation({
+    onSuccess: (_, vars) => {
+      setDraft("");
+      return utils.visitorAssistant.transcript.invalidate({ id: vars.id });
+    },
+  });
   const data = dashboard.data;
   return (
     <section className="space-y-4 rounded-xl border border-slate-700 p-4">
@@ -126,21 +147,167 @@ export default function AssistantCRM() {
               </thead>
               <tbody>
                 {data.items.map((item: any) => (
-                  <tr key={item.id} className="border-t">
-                    <td className="p-2">
-                      {new Date(item.updatedAt).toLocaleString("es-MX")}
-                    </td>
-                    <td className="p-2 break-all">{item.page}</td>
-                    <td className="p-2">{item.exchanges}</td>
-                    <td className="p-2">
-                      <button
-                        onClick={() => setSelected(item.id)}
-                        className="text-blue-400 underline"
-                      >
-                        Ver conversación
-                      </button>
-                    </td>
-                  </tr>
+                  <Fragment key={item.id}>
+                    <tr className="border-t">
+                      <td className="p-2">
+                        {new Date(item.updatedAt).toLocaleString("es-MX")}
+                      </td>
+                      <td className="p-2 break-all">{item.page}</td>
+                      <td className="p-2">{item.exchanges}</td>
+                      <td className="p-2">
+                        <button
+                          disabled={reply.isPending || control.isPending}
+                          onClick={event => {
+                            opener.current = event.currentTarget;
+                            if (selected === item.id) showPanel();
+                            else {
+                              setDraft("");
+                              control.reset();
+                              reply.reset();
+                              setSelected(item.id);
+                            }
+                          }}
+                          className="text-blue-400 underline"
+                        >
+                          Ver conversación
+                        </button>
+                      </td>
+                    </tr>
+                    {selected === item.id && (
+                      <tr>
+                        <td colSpan={4}>
+                          <section
+                            ref={panel}
+                            tabIndex={-1}
+                            aria-label="Detalle de conversación"
+                            className="scroll-mt-24 rounded-lg border p-4"
+                          >
+                            <div className="flex justify-between">
+                              <h3 className="font-semibold">Conversación</h3>
+                              <button
+                                onClick={() => {
+                                  setSelected(null);
+                                  opener.current?.focus();
+                                }}
+                                className="underline"
+                              >
+                                Cerrar detalle
+                              </button>
+                            </div>
+                            {detail.isLoading && <p>Cargando conversación…</p>}
+                            {detail.error && (
+                              <p role="alert">
+                                No se pudo cargar la conversación.
+                              </p>
+                            )}
+                            {detail.data && (
+                              <>
+                                <div className="my-3 space-y-2">
+                                  <button
+                                    className="underline"
+                                    disabled={
+                                      control.isPending ||
+                                      reply.isPending ||
+                                      (detail.data.conversation.operatorId !=
+                                        null &&
+                                        !detail.data.mine)
+                                    }
+                                    onClick={() =>
+                                      control.mutate({
+                                        id: item.id,
+                                        take: !detail.data.mine,
+                                      })
+                                    }
+                                  >
+                                    {detail.data.mine
+                                      ? "Devolver al asistente"
+                                      : detail.data.conversation.operatorId !=
+                                          null
+                                        ? "Otro asesor tiene el control"
+                                        : "Tomar control"}
+                                  </button>
+                                  {detail.data.mine && (
+                                    <form
+                                      onSubmit={e => {
+                                        e.preventDefault();
+                                        if (draft.trim() && !reply.isPending)
+                                          reply.mutate({
+                                            id: item.id,
+                                            text: draft,
+                                          });
+                                      }}
+                                    >
+                                      <textarea
+                                        aria-label="Respuesta al visitante"
+                                        maxLength={2000}
+                                        value={draft}
+                                        disabled={reply.isPending}
+                                        onChange={e => setDraft(e.target.value)}
+                                        className="block w-full rounded border p-2"
+                                      />
+                                      <button
+                                        disabled={
+                                          !draft.trim() || reply.isPending
+                                        }
+                                      >
+                                        Enviar al visitante
+                                      </button>
+                                    </form>
+                                  )}
+                                  {(control.error || reply.error) && (
+                                    <p role="alert">
+                                      {(control.error || reply.error)?.message}
+                                    </p>
+                                  )}
+                                </div>
+                                <p className="my-3 text-sm text-muted-foreground">
+                                  Inicio: {detail.data.conversation.page}
+                                </p>
+                                <div className="max-h-[500px] space-y-3 overflow-auto">
+                                  {detail.data.messages.map((m: any) => (
+                                    <div
+                                      key={m.id}
+                                      className="space-y-2 border-t pt-3"
+                                    >
+                                      <p className="text-xs text-muted-foreground">
+                                        {new Date(m.createdAt).toLocaleString(
+                                          "es-MX"
+                                        )}{" "}
+                                        ·{" "}
+                                        {m.mode === "ai"
+                                          ? "IA"
+                                          : m.mode === "operator"
+                                            ? "Asesor"
+                                            : m.mode === "visitor"
+                                              ? "Visitante"
+                                              : "Modo guía"}
+                                      </p>
+                                      <p className="whitespace-pre-wrap break-words">
+                                        {m.question && (
+                                          <strong>Visitante: </strong>
+                                        )}
+                                        {m.question}
+                                      </p>
+                                      <p className="whitespace-pre-wrap break-words">
+                                        {m.answer && (
+                                          <strong>
+                                            {m.mode === "operator"
+                                              ? "Asesor IAMET: "
+                                              : "IAMET: "}
+                                          </strong>
+                                        )}
+                                        {m.answer}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </>
+                            )}
+                          </section>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -163,48 +330,6 @@ export default function AssistantCRM() {
             </button>
           </div>
         </>
-      )}
-      {selected && (
-        <section
-          aria-label="Detalle de conversación"
-          className="rounded-lg border p-4"
-        >
-          <div className="flex justify-between">
-            <h3 className="font-semibold">Conversación</h3>
-            <button onClick={() => setSelected(null)} className="underline">
-              Cerrar detalle
-            </button>
-          </div>
-          {detail.isLoading && <p>Cargando conversación…</p>}
-          {detail.error && (
-            <p role="alert">No se pudo cargar la conversación.</p>
-          )}
-          {detail.data && (
-            <>
-              <p className="my-3 text-sm text-muted-foreground">
-                Inicio: {detail.data.conversation.page}
-              </p>
-              <div className="max-h-[500px] space-y-3 overflow-auto">
-                {detail.data.messages.map((m: any) => (
-                  <div key={m.id} className="space-y-2 border-t pt-3">
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(m.createdAt).toLocaleString("es-MX")} ·{" "}
-                      {m.mode === "ai" ? "IA" : "Modo guía"}
-                    </p>
-                    <p className="whitespace-pre-wrap break-words">
-                      <strong>Visitante: </strong>
-                      {m.question}
-                    </p>
-                    <p className="whitespace-pre-wrap break-words">
-                      <strong>IAMET: </strong>
-                      {m.answer}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
       )}
     </section>
   );

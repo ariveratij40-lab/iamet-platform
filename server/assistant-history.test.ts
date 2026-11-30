@@ -20,6 +20,12 @@ beforeAll(async () => {
       "utf8"
     )
   );
+  await pg.exec(
+    await readFile(
+      new URL("../drizzle/0010_assistant_operator.sql", import.meta.url),
+      "utf8"
+    )
+  );
   vi.mocked(getDb).mockResolvedValue(drizzle(pg));
 });
 afterAll(() => pg.close());
@@ -59,6 +65,21 @@ describe("Assistant CRM history", () => {
       turn.question,
       "¿Certifican con Fluke?",
     ]);
+    const id = identity!.id;
+    await admin().control({ id, take: true });
+    const incoming = await admin().chat({
+      conversation: identity!,
+      messages: [{ role: "user", content: "¿Hay un asesor?" }],
+    });
+    expect(incoming.reply).toBe("");
+    await admin().respond({ id, text: "Sí, le atiendo." });
+    expect(await admin().live(identity!)).toMatchObject({
+      human: true,
+      replies: [{ answer: "Sí, le atiendo." }],
+    });
+    await expect(admin().live({ id, token: "0".repeat(64) })).rejects.toThrow();
+    await admin().control({ id, take: false });
+    await expect(admin().respond({ id, text: "Prueba" })).rejects.toThrow();
     expect(JSON.stringify(history)).not.toContain(identity!.token);
     expect(JSON.stringify(dashboard)).not.toContain("tokenHash");
   });
@@ -85,7 +106,7 @@ describe("Assistant CRM history", () => {
     const report = await admin().dashboard({ days: 7 });
     expect(report.totals.exchanges).toBe(0);
     expect(report.items).toHaveLength(0);
-    expect((await admin().dashboard({ days: 90 })).totals.exchanges).toBe(2);
+    expect((await admin().dashboard({ days: 90 })).totals.exchanges).toBe(3);
     expect((await admin().dashboard({ days: 90, page: 1 })).items).toHaveLength(
       0
     );

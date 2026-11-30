@@ -14,6 +14,7 @@ export async function recordAssistantTurn(input: {
   answer: string;
   mode: string;
   topic: string;
+  onHuman?: () => void;
 }) {
   const db = await getDb();
   if (!db) return null;
@@ -22,35 +23,35 @@ export async function recordAssistantTurn(input: {
     token: randomBytes(32).toString("hex"),
   };
   await db.transaction(async (tx: any) => {
+    let human = false;
     if (input.conversation) {
       const [existing] = await tx
-        .select({ id: conversations.id })
+        .select({ id: conversations.id, operatorId: conversations.operatorId })
         .from(conversations)
         .where(
           and(
             eq(conversations.id, identity.id),
             eq(conversations.tokenHash, hashToken(identity.token))
           )
-        );
+        )
+        .for("update");
+      if (existing) human = existing.operatorId != null;
       if (!existing) throw new Error("Invalid conversation capability");
     } else {
-      await tx
-        .insert(conversations)
-        .values({
-          id: identity.id,
-          tokenHash: hashToken(identity.token),
-          page: input.page,
-        });
-    }
-    await tx
-      .insert(turns)
-      .values({
-        conversationId: identity.id,
-        question: input.question,
-        answer: input.answer,
-        mode: input.mode,
-        topic: input.topic,
+      await tx.insert(conversations).values({
+        id: identity.id,
+        tokenHash: hashToken(identity.token),
+        page: input.page,
       });
+    }
+    await tx.insert(turns).values({
+      conversationId: identity.id,
+      question: input.question,
+      answer: human ? "" : input.answer,
+      mode: human ? "visitor" : input.mode,
+      topic: input.topic,
+    });
+    if (human) input.onHuman?.();
     await tx
       .update(conversations)
       .set({ updatedAt: new Date() })

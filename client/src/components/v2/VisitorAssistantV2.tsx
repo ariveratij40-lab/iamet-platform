@@ -113,6 +113,31 @@ function VisitorAssistantContent({ path }: { path: string }) {
   const field = useRef<HTMLInputElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const request = trpc.visitorAssistant.chat.useMutation();
+  const { mutateAsync: readLive } = trpc.visitorAssistant.live.useMutation();
+  const [human, setHuman] = useState(false);
+  const seen = useRef(0);
+  const currentId = conversation.current?.id;
+  useEffect(() => {
+    const identity = conversation.current;
+    if (!open || !identity) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const state = await readLive(identity!);
+        if (!active || conversation.current?.id !== identity?.id) return;
+        setHuman(state.human);
+        const fresh = state.replies.filter(row => row.id > seen.current);
+        if (fresh.length) {
+          seen.current = fresh[fresh.length - 1].id;
+          setMessages(previous => [...previous, ...fresh.map(row => ({ role: "assistant" as const, content: "Asesor IAMET: " + row.answer }))]);
+        }
+      } catch { /* Retry while the chat is open. */ }
+      if (active) timer = setTimeout(refresh, 10000);
+    }
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [open, currentId, readLive]);
   useAttribution();
   useEffect(() => {
     if (open) field.current?.focus();
@@ -135,15 +160,22 @@ function VisitorAssistantContent({ path }: { path: string }) {
     try {
       const result = await request.mutateAsync({
         conversation: conversation.current,
-        messages: next.slice(-8),
+        messages: next.slice(-8).map(message => ({ ...message, content: message.content.slice(0, 2000) })),
         contextPath: path,
       });
-      setMessages([...next, { role: "assistant", content: result.reply }]);
+      if (result.reply) setMessages(previous => [...previous, { role: "assistant", content: result.reply }]);
+      else setHuman(true);
       setActions(result.actions);
       setMode(result.mode);
       if (result.conversation) conversation.current = result.conversation;
       setRecorded(result.recorded);
     } catch {
+      if (conversation.current) {
+        setMessages(previous => previous.filter(message => message !== next[next.length - 1]));
+        setText(content);
+        setRecorded(false);
+        return;
+      }
       const result = visitorGuidance(content, path);
       setMessages([...next, { role: "assistant", content: result.reply }]);
       setActions(result.actions);
@@ -202,7 +234,7 @@ function VisitorAssistantContent({ path }: { path: string }) {
               <div>
               <p className="font-bold">Asistente virtual IAMET</p>
               <p className="mt-1 text-xs text-blue-200">
-                {mode === "guide"
+                {human ? "Atención personal · asesor IAMET" : mode === "guide"
                   ? "Modo guía · servicios de IAMET"
                   : mode === "ai"
                     ? "Orientación con inteligencia artificial"
@@ -216,6 +248,8 @@ function VisitorAssistantContent({ path }: { path: string }) {
                 aria-label="Nueva conversación"
                 onClick={() => {
                   conversation.current = undefined;
+                  seen.current = 0;
+                  setHuman(false);
                   setRecorded(null);
                   setMessages([
                     { role: "assistant", content: assistantWelcome },
@@ -303,7 +337,7 @@ function VisitorAssistantContent({ path }: { path: string }) {
           </div>
           <p className="px-4 py-2 text-[11px] leading-4 text-slate-300">
             {recorded === false
-              ? "Esta respuesta no se guardó en el CRM. "
+              ? (conversation.current ? "No se pudo confirmar el envío. Revise su mensaje antes de reintentar. " : "Esta respuesta no se guardó en el CRM. ")
               : "Las conversaciones se registran para seguimiento y mejora del servicio. "}
             No comparta contraseñas ni datos sensibles.
           </p>
