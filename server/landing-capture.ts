@@ -11,8 +11,8 @@ export const landingInput = z.object({
   phone:z.string().trim().max(32).optional(),
   problemDescription:z.string().trim().min(10).max(3000),
   website:z.literal('').optional(),
-  service:z.enum(['cableado-fibra','seguridad-genetec']),
-  landing:z.enum(['cableado-tijuana','genetec-tijuana']),
+  service:z.enum(['cableado-fibra','seguridad-genetec','rfid-zebra']),
+  landing:z.enum(['cableado-tijuana','genetec-tijuana','zebra-tijuana']),
   brand:z.literal('IAMET'),
   attribution:z.object({
     utmSource:z.string().max(255).optional(),utmMedium:z.string().max(255).optional(),
@@ -22,6 +22,7 @@ export const landingInput = z.object({
   }).strict().optional(),
 }).strict().refine(value =>
   (value.service === 'cableado-fibra' && value.landing === 'cableado-tijuana') ||
+  (value.service === 'rfid-zebra' && value.landing === 'zebra-tijuana') ||
   (value.service === 'seguridad-genetec' && value.landing === 'genetec-tijuana'),
   {message:'Service and landing must match',path:['landing']});
 export class CaptureConflict extends Error {}
@@ -32,6 +33,7 @@ export async function saveLandingLead(key:string,input:z.infer<typeof landingInp
   const normalized=landingInput.parse(input);
   const campaigns = {
     'cableado-tijuana':{verticalSlug:'cableado',url:'https://cableadoestructurado.iamet.mx/'},
+    'zebra-tijuana':{verticalSlug:'rfid',url:'https://zebra.iamet.mx/'},
     'genetec-tijuana':{verticalSlug:'genetec',url:'https://genetec.iamet.mx/'},
   };
   const campaign = campaigns[normalized.landing];
