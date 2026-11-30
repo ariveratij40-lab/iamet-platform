@@ -4,7 +4,7 @@ import {
   assistantConversations as conversations,
   assistantTurns as turns,
 } from "../../drizzle/schema";
-import { recordAssistantTurn } from "../assistant-history";
+import { hashToken, recordAssistantTurn } from "../assistant-history";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { router, publicProcedure, adminProcedure } from "../_core/trpc";
@@ -16,19 +16,19 @@ import {
 } from "../../shared/visitor-assistant";
 const visitorRequests = new Map<string, { until: number; count: number }>();
 // Enforce the limit per procedure invocation, including calls inside a tRPC batch.
-const visitorProcedure = publicProcedure.use(({ ctx, next }) => {
+const visitorProcedure = publicProcedure.use(({ ctx, next, path }) => {
   const now = Date.now();
   if (visitorRequests.size > 1000)
     visitorRequests.forEach((value, key) => {
       if (value.until <= now) visitorRequests.delete(key);
     });
-  const key = ctx.req.ip ?? ctx.req.socket?.remoteAddress ?? "unknown";
+  const key = path + ":" + (ctx.req.ip ?? ctx.req.socket?.remoteAddress ?? "unknown");
   const previous = visitorRequests.get(key);
   const entry =
     previous && previous.until > now
       ? previous
       : { until: now + 60000, count: 0 };
-  if (entry.count >= 12 || (!previous && visitorRequests.size >= 10000))
+  if (entry.count >= (path.endsWith("live") ? 120 : 12) || (!previous && visitorRequests.size >= 10000))
     throw new TRPCError({
       code: "TOO_MANY_REQUESTS",
       message: "Espere un momento antes de continuar la conversación.",
@@ -37,7 +37,96 @@ const visitorProcedure = publicProcedure.use(({ ctx, next }) => {
   visitorRequests.set(key, entry);
   return next();
 });
+const identity = z.object({
+  id: z.string().uuid(),
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+});
+async function database() {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE" });
+  return db;
+}
+async function visitorState(input: z.infer<typeof identity>) {
+  const db = await database();
+  const [row] = await db
+    .select({ operatorId: conversations.operatorId })
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.id, input.id),
+        eq(conversations.tokenHash, hashToken(input.token))
+      )
+    );
+  if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+  return { human: row.operatorId != null };
+}
 export const visitorAssistantRouter = router({
+  live: visitorProcedure.input(identity).mutation(async ({ input }) => {
+    const state = await visitorState(input);
+    const db = await database();
+    const replies: { id: number; answer: string }[] = await db
+      .select({ id: turns.id, answer: turns.answer })
+      .from(turns)
+      .where(
+        and(eq(turns.conversationId, input.id), eq(turns.mode, "operator"))
+      )
+      .orderBy(turns.id);
+    return { ...state, replies };
+  }),
+  control: adminProcedure
+    .input(z.object({ id: z.string().uuid(), take: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await database();
+      const allowed = input.take
+        ? sql`${conversations.operatorId} is null or ${conversations.operatorId} = ${ctx.user.id}`
+        : eq(conversations.operatorId, ctx.user.id);
+      const rows = await db
+        .update(conversations)
+        .set({ operatorId: input.take ? ctx.user.id : null })
+        .where(and(eq(conversations.id, input.id), sql`(${allowed})`))
+        .returning({ id: conversations.id });
+      if (!rows.length)
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "El control de esta conversación cambió.",
+        });
+    }),
+  respond: adminProcedure
+    .input(
+      z.object({
+        id: z.string().uuid(),
+        text: z.string().trim().min(1).max(2000),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const db = await database();
+      await db.transaction(async (tx: any) => {
+        const rows = await tx
+          .update(conversations)
+          .set({ updatedAt: new Date() })
+          .where(
+            and(
+              eq(conversations.id, input.id),
+              eq(conversations.operatorId, ctx.user.id)
+            )
+          )
+          .returning({ id: conversations.id });
+        if (!rows.length)
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "Tome el control antes de responder.",
+          });
+        await tx
+          .insert(turns)
+          .values({
+            conversationId: input.id,
+            question: "",
+            answer: input.text,
+            mode: "operator",
+            topic: "general",
+          });
+      });
+    }),
   dashboard: adminProcedure
     .input(
       z.object({
@@ -53,7 +142,10 @@ export const visitorAssistantRouter = router({
           message: "Base de datos no disponible",
         });
       const since = new Date(Date.now() - input.days * 86400000);
-      const filter = gte(turns.createdAt, since);
+      const filter = and(
+        gte(turns.createdAt, since),
+        sql`${turns.mode} <> 'operator'`
+      );
       const [totals] = await db
         .select({
           conversations: sql<number>`count(distinct ${turns.conversationId})::int`,
@@ -97,12 +189,13 @@ export const visitorAssistantRouter = router({
     }),
   transcript: adminProcedure
     .input(z.object({ id: z.string().uuid() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE" });
       const [conversation] = await db
         .select({
           id: conversations.id,
+          operatorId: conversations.operatorId,
           page: conversations.page,
           createdAt: conversations.createdAt,
         })
@@ -120,7 +213,11 @@ export const visitorAssistantRouter = router({
         .from(turns)
         .where(eq(turns.conversationId, input.id))
         .orderBy(turns.id);
-      return { conversation, messages };
+      return {
+        conversation,
+        messages,
+        mine: conversation.operatorId === ctx.user.id,
+      };
     }),
   chat: visitorProcedure
     .input(
@@ -161,8 +258,12 @@ export const visitorAssistantRouter = router({
         mode: "ai" | "guide";
       }) => {
         try {
+          let human = false;
           const conversation = await recordAssistantTurn({
             conversation: input.conversation,
+            onHuman: () => {
+              human = true;
+            },
             page: input.contextPath,
             question: last.content,
             answer: result.reply,
@@ -172,11 +273,20 @@ export const visitorAssistantRouter = router({
                 .find(a => a.href.startsWith("/cotizacion?solucion="))
                 ?.href.split("solucion=")[1] ?? "general",
           });
-          return { ...result, conversation, recorded: !!conversation };
-        } catch {
+          return {
+            ...result,
+            reply: human ? "" : result.reply,
+            actions: human ? [] : result.actions,
+            conversation,
+            recorded: !!conversation,
+          };
+        } catch (error) {
+          if (input.conversation) throw error;
           return { ...result, conversation: null, recorded: false };
         }
       };
+      if (input.conversation && (await visitorState(input.conversation)).human)
+        return finish({ ...guidance, mode: "guide" });
       if (!ENV.llmApiKey) return finish({ ...guidance, mode: "guide" });
       // Turno del visitante = cuántos mensajes suyos van en esta ventana.
       // Alimenta el cierre por turnos del prompt: a más turnos, el asistente

@@ -632,6 +632,7 @@ export const warrantyUpdates = pgTable("warranty_updates", {
 
 // Public assistant transcripts; readable only through administrative procedures.
 export const assistantConversations = pgTable("assistant_conversations", {
+  operatorId: integer("operator_id"),
   id: varchar("id", { length: 36 }).primaryKey(),
   tokenHash: varchar("token_hash", { length: 64 }).notNull(),
   page: varchar("page", { length: 180 }).notNull(),

@@ -60,6 +60,7 @@ CREATE TABLE "analytics_events" (
 );
 
 CREATE TABLE "assistant_conversations" (
+  "operator_id" integer,
 	"id" varchar(36) PRIMARY KEY NOT NULL,
 	"token_hash" varchar(64) NOT NULL,
 	"page" varchar(180) NOT NULL,
